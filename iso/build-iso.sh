@@ -183,6 +183,8 @@ grub-mkrescue -o "${ISO_PATH}" "${WORK}/iso" \
   --compress=xz >/dev/null 2>&1
 
 ls -lh "${ISO_PATH}"
+(cd "${OUT_DIR}" && sha256sum "$(basename "${ISO_PATH}")" > SHA256SUMS.txt)
+cat "${OUT_DIR}/SHA256SUMS.txt"
 echo "[iso] SUCCESS: ${ISO_PATH}"
 echo "[iso] Flash to USB: sudo dd if=${ISO_PATH} of=/dev/sdX bs=4M status=progress oflag=sync"
 echo "[iso] Or test in QEMU: qemu-system-x86_64 -m 1024 -cdrom ${ISO_PATH} -nographic"

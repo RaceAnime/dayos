@@ -3,9 +3,13 @@ name: DayOS CI & Bootable ISO
 on:
   push:
     branches: [ main ]
+    tags: [ "v*" ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-and-iso:
@@ -37,9 +41,38 @@ jobs:
       - name: Build bootable hybrid UEFI/BIOS ISO
         run: bash iso/build-iso.sh
 
+      - name: Generate SHA-256 checksum
+        run: |
+          (cd out && sha256sum dayos-1.0-prism-glass-x86_64.iso > SHA256SUMS.txt)
+          cat out/SHA256SUMS.txt
+
       - name: Upload DayOS ISO artifact
         uses: actions/upload-artifact@v4
         with:
           name: dayos-1.0-prism-glass-x86_64-iso
-          path: out/dayos-1.0-prism-glass-x86_64.iso
+          path: |
+            out/dayos-1.0-prism-glass-x86_64.iso
+            out/SHA256SUMS.txt
           if-no-files-found: error
+
+      - name: Publish ISO to GitHub Release (on version tags)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          cat > /tmp/release_notes.md <<EOF
+          Hybrid BIOS + UEFI bootable DayOS live ISO with immutable EROFS payload, compiled eBPF probe (\`dayos_edr.bpf.o\`), and all 5 Rust tools (\`uappd\`, \`pkg\`, \`day-theme\`, \`day-edr\` linked with \`libbpf\`, and \`day-compositor\`).
+
+          Flash to USB with Rufus, BalenaEtcher, Ventoy, or:
+          \`\`\`bash
+          sudo dd if=dayos-1.0-prism-glass-x86_64.iso of=/dev/sdX bs=4M status=progress oflag=sync
+          \`\`\`
+          EOF
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" out/dayos-1.0-prism-glass-x86_64.iso out/SHA256SUMS.txt --clobber
+          else
+            gh release create "${TAG}" out/dayos-1.0-prism-glass-x86_64.iso out/SHA256SUMS.txt \
+              --title "DayOS ${TAG} (Prism Glass) — Bootable ISO" \
+              --notes-file /tmp/release_notes.md
+          fi

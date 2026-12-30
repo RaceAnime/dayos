@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=DayOS Desktop Studio
+Comment=Live Prism Glass & Funky Arch Personalization Studio
+Exec=epiphany /usr/share/dayos/dayos-desktop-studio.html
+Icon=preferences-desktop-theme
+Terminal=false
+Categories=Settings;System;

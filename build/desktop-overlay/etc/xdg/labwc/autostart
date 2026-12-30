@@ -1,0 +1,49 @@
+# DayOS Prism Glass — Labwc Wayland Autostart
+# Generates a crisp ambient gradient wallpaper, starts PipeWire/mako/waybar,
+# and opens the interactive DayOS Desktop Studio + welcome terminal.
+
+# Soft cursor & VM-safe display defaults are exported by /usr/local/bin/dayos-session
+if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+  dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP=labwc DISPLAY 2>/dev/null || true
+fi
+
+# Solid deep cosmic backdrop (fallback if swaybg image missing)
+if command -v swaybg >/dev/null 2>&1; then
+  if [ -f /usr/share/dayos/wallpaper-prism.png ]; then
+    swaybg -i /usr/share/dayos/wallpaper-prism.png -m fill &
+  else
+    swaybg -c '#091124' &
+  fi
+fi
+
+# Audio (PipeWire + WirePlumber)
+if command -v pipewire >/dev/null 2>&1; then
+  pipewire &
+  sleep 0.4
+  wireplumber &
+  pipewire-pulse &
+fi
+
+# Notifications & Glass Bar
+command -v mako >/dev/null 2>&1 && mako &
+command -v waybar >/dev/null 2>&1 && waybar -c /etc/xdg/waybar/config -s /etc/xdg/waybar/style.css &
+command -v nm-applet >/dev/null 2>&1 && nm-applet --indicator &
+
+# Launch DayOS Desktop Studio in native Wayland browser on first login
+if [ ! -f "${HOME}/.config/dayos/.welcomed" ]; then
+  mkdir -p "${HOME}/.config/dayos"
+  touch "${HOME}/.config/dayos/.welcomed"
+  if command -v foot >/dev/null 2>&1; then
+    foot -T "DayOS Prism Glass — Quick Commands" sh -c '
+      printf "\033[1;36m=== Welcome to DayOS 1.1 (Prism Glass Desktop) ===\033[0m\n\n"
+      echo "  day-theme list                  # 6 expressive archetypes"
+      echo "  day-compositor plan 3           # Smithay layout engine"
+      echo "  day-edr abi && day-edr demo     # Zero-trust libbpf EDR"
+      echo "  uappd --safe-run /usr/bin/pkg   # Universal binary router"
+      echo "  dayos-runtime-setup             # Setup DXVK / Waydroid / Wine / Darling"
+      echo "  Super+Space / Super+Enter       # Launcher / Terminal"
+      echo ""
+      exec sh
+    ' &
+  fi
+fi

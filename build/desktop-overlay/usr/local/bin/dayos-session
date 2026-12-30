@@ -1,0 +1,25 @@
+#!/bin/sh
+# DayOS Smart Wayland Session Launcher
+# Ensures crisp rendering on both real GPUs (AMD/Intel/NVIDIA/Vulkan) AND VMs (VirtualBox/VMware/QEMU).
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+mkdir -p "${XDG_RUNTIME_DIR}"
+chmod 700 "${XDG_RUNTIME_DIR}"
+
+export XDG_SESSION_TYPE=wayland
+export QT_QPA_PLATFORM=wayland
+export GDK_BACKEND=wayland,x11
+export MOZ_ENABLE_WAYLAND=1
+export WLR_RENDERER_ALLOW_SOFTWARE=1
+export WLR_NO_HARDWARE_CURSORS=1
+export PIPEWIRE_LATENCY="256/48000"
+
+MODE="${1:-prism-glass}"
+if grep -q "dayos.theme=funky-arch" /proc/cmdline 2>/dev/null; then
+  MODE="funky-arch"
+fi
+
+if [ "${MODE}" = "funky-arch" ] && command -v sway >/dev/null 2>&1; then
+  exec dbus-run-session sway -c /etc/xdg/sway/config
+else
+  exec dbus-run-session labwc -C /etc/xdg/labwc
+fi

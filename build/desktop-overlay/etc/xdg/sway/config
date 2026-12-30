@@ -1,0 +1,42 @@
+# DayOS Funky Arch — Sway BSP Auto-Tiling Session
+set $mod Mod4
+set $term foot
+set $menu wofi --show drun
+
+font pango:DejaVu Sans 10
+gaps inner 12
+gaps outer 8
+default_border pixel 2
+default_floating_border pixel 2
+
+# Funky Arch neon border palette (Pink / Cyan / Yellow)
+client.focused          #ff5da2 #1b1128 #f8fafc #38bdf8 #ff5da2
+client.focused_inactive #38bdf8 #111827 #cbd5e1 #38bdf8 #1e293b
+client.unfocused        #334155 #0b1120 #94a3b8 #334155 #1e293b
+client.urgent           #facc15 #3b0764 #ffffff #facc15 #facc15
+
+output * bg /usr/share/dayos/wallpaper-prism.png fill
+
+exec mako
+exec pipewire
+exec wireplumber
+exec pipewire-pulse
+exec waybar -c /etc/xdg/waybar/config -s /etc/xdg/waybar/style.css
+
+bindsym $mod+Return exec $term
+bindsym $mod+space exec $menu
+bindsym $mod+e exec thunar
+bindsym $mod+b exec epiphany
+bindsym $mod+d exec epiphany /usr/share/dayos/dayos-desktop-studio.html
+bindsym $mod+q kill
+bindsym $mod+f fullscreen toggle
+bindsym $mod+Shift+space floating toggle
+bindsym $mod+h focus left
+bindsym $mod+j focus down
+bindsym $mod+k focus up
+bindsym $mod+l focus right
+bindsym $mod+1 workspace number 1
+bindsym $mod+2 workspace number 2
+bindsym $mod+3 workspace number 3
+bindsym $mod+4 workspace number 4
+bindsym $mod+Shift+e exit

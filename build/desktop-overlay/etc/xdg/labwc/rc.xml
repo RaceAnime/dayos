@@ -1,0 +1,47 @@
+<?xml version="1.0"?>
+<labwc_config>
+  <theme>
+    <name>DayOS-Prism-Glass</name>
+    <cornerRadius>14</cornerRadius>
+    <font name="DejaVu Sans" size="10" />
+  </theme>
+  <placement>
+    <policy>automatic</policy>
+  </placement>
+  <keyboard>
+    <default />
+    <keybind key="W-Return">
+      <action name="Execute" command="foot" />
+    </keybind>
+    <keybind key="W-space">
+      <action name="Execute" command="wofi --show drun" />
+    </keybind>
+    <keybind key="W-e">
+      <action name="Execute" command="thunar" />
+    </keybind>
+    <keybind key="W-b">
+      <action name="Execute" command="epiphany" />
+    </keybind>
+    <keybind key="W-d">
+      <action name="Execute" command="epiphany /usr/share/dayos/dayos-desktop-studio.html" />
+    </keybind>
+    <keybind key="W-Left">
+      <action name="SnapToEdge" direction="left" />
+    </keybind>
+    <keybind key="W-Right">
+      <action name="SnapToEdge" direction="right" />
+    </keybind>
+    <keybind key="W-Up">
+      <action name="ToggleMaximize" />
+    </keybind>
+    <keybind key="W-q">
+      <action name="Close" />
+    </keybind>
+    <keybind key="A-Tab">
+      <action name="NextWindow" />
+    </keybind>
+    <keybind key="W-S-t">
+      <action name="Execute" command="sway -c /etc/xdg/sway/config" />
+    </keybind>
+  </keyboard>
+</labwc_config>

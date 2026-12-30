@@ -10,6 +10,11 @@
 #   - Hybrid BIOS + UEFI GRUB2 bootloader (boots on real PCs, Ventoy, Rufus, VirtualBox, QEMU)
 set -euo pipefail
 
+if [[ "${1:-}" == "--desktop" ]]; then
+  shift
+  exec sudo bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/build-desktop-iso.sh" "$@"
+fi
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT_DIR="${ROOT}/out"
 WORK="${TMPDIR:-/tmp}/dayos-iso-build"

@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# DayOS Universal Runtime Setup Helper
+# Initializes/fetches optional heavy compatibility payloads on first demand:
+#   - DXVK (DirectX 9/10/11 -> Vulkan for Wine)
+#   - Waydroid AOSP Android image (GAPPS or VANILLA)
+#   - Wine WoW64 isolated prefix check
+#   - Cross-ISA notes (qemu-user-static preinstalled; FEX-Emu / Box64 for ARM64 hosts)
+#   - macOS Darling notes (honest capability check)
+set -euo pipefail
+
+CMD="${1:-status}"
+
+case "${CMD}" in
+  status)
+    echo "=== DayOS Universal Runtime Status ==="
+    printf "  Wine (Windows)     : %s\n" "$(command -v wine64 || command -v wine || echo 'not installed')"
+    printf "  Waydroid (Android) : %s\n" "$(command -v waydroid || echo 'not installed')"
+    printf "  QEMU User (ISA)    : %s\n" "$(command -v qemu-aarch64-static || command -v qemu-arm-static || echo 'not installed')"
+    printf "  DXVK DLL cache     : %s\n" "$(ls -d /usr/share/dxvk 2>/dev/null || echo 'run: dayos-runtime-setup dxvk')"
+    printf "  FEX-Emu / Box64    : %s\n" "$(command -v FEXLoader || command -v box64 || echo 'ARM64 host only / optional')"
+    printf "  Darling (macOS)    : %s\n" "$(command -v darling || echo 'optional (source build; FairPlay/Metal 3 unsupported)')"
+    ;;
+  dxvk)
+    echo "[dayos] Installing latest DXVK into /usr/share/dxvk..."
+    TMP="$(mktemp -d)"
+    URL="$(curl -fsSL https://api.github.com/repos/doitsujin/dxvk/releases/latest | grep -oE 'https://[^"]+dxvk-[0-9.]+\.tar\.gz' | head -n1)"
+    curl -fsSL "${URL}" -o "${TMP}/dxvk.tar.gz"
+    sudo mkdir -p /usr/share/dxvk
+    sudo tar -xzf "${TMP}/dxvk.tar.gz" -C /usr/share/dxvk --strip-components=1
+    rm -rf "${TMP}"
+    echo "[dayos] DXVK installed at /usr/share/dxvk"
+    ;;
+  waydroid-init)
+    if ! command -v waydroid >/dev/null 2>&1; then
+      echo "Installing Waydroid from official repo..."
+      curl -fsSL https://repo.waydro.id | sudo bash
+      sudo apt-get install -y waydroid
+    fi
+    sudo waydroid init -s VANILLA
+    echo "[dayos] Waydroid initialized! Start with: waydroid show-full-ui"
+    ;;
+  wine-init)
+    WINEPREFIX="${WINEPREFIX:-$HOME/.dayos/wine-default}" WINENTSYNC=1 wineboot --init
+    echo "[dayos] Wine prefix ready at ${WINEPREFIX:-$HOME/.dayos/wine-default}"
+    ;;
+  *)
+    echo "Usage: dayos-runtime-setup [status | dxvk | waydroid-init | wine-init]"
+    ;;
+esac

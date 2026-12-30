@@ -103,7 +103,9 @@ jobs:
           INCLUDE_WAYDROID: "1"
           INCLUDE_DXVK: "1"
           ZSTD_LEVEL: "15"
-        run: sudo -E bash iso/build-desktop-iso.sh
+        run: |
+          sudo -E bash iso/build-desktop-iso.sh
+          sudo chown -R "$(id -u):$(id -g)" out
 
       - name: Prepare Release Assets (handle GitHub 2 GiB per-asset limit safely)
         id: assets

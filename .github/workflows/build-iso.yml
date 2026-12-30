@@ -1,0 +1,45 @@
+name: DayOS CI & Bootable ISO
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-and-iso:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang libbpf-dev libelf-dev zlib1g-dev \
+            xorriso grub-common grub-pc-bin grub-efi-amd64-bin mtools \
+            erofs-utils squashfs-tools busybox-static cpio qemu-system-x86
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Compile eBPF probe
+        run: |
+          clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -I/usr/include -I/usr/include/x86_64-linux-gnu \
+            -c security/edr/dayos_edr.bpf.c -o security/edr/dayos_edr.bpf.o
+
+      - name: Run Rust workspace unit tests
+        run: cargo test --manifest-path crates/Cargo.toml --workspace
+
+      - name: Build DayOS with libbpf ringbuf support
+        run: cargo build --manifest-path crates/Cargo.toml -p day-edr --release --features libbpf
+
+      - name: Build bootable hybrid UEFI/BIOS ISO
+        run: bash iso/build-iso.sh
+
+      - name: Upload DayOS ISO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dayos-1.0-prism-glass-x86_64-iso
+          path: out/dayos-1.0-prism-glass-x86_64.iso
+          if-no-files-found: error

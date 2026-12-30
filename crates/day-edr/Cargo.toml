@@ -1,0 +1,14 @@
+[package]
+name = "day-edr"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = []
+# Enable real libbpf C FFI ringbuf polling (requires libbpf-dev + libelf-dev + zlib1g-dev)
+libbpf = []
+
+[[bin]]
+name = "day-edr"
+path = "src/main.rs"

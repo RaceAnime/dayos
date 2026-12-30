@@ -1,0 +1,14 @@
+NAME="DayOS"
+PRETTY_NAME="DayOS 1.0 (Prism Glass)"
+ID=dayos
+ID_LIKE=linux
+VERSION="1.0 (Prism Glass)"
+VERSION_ID="1.0"
+VERSION_CODENAME="prism-glass"
+HOME_URL="https://github.com/RaceAnime/dayos"
+SUPPORT_URL="https://github.com/RaceAnime/dayos/issues"
+VARIANT="Universal Expressive Glass Desktop"
+VARIANT_ID="glass-arch"
+DEFAULT_HOSTNAME="dayos"
+IMAGE_ID="dayos-desktop"
+IMAGE_VERSION="2026.12.30"

@@ -1,0 +1,9 @@
+[package]
+name = "day-theme"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "day-theme"
+path = "src/main.rs"

@@ -1,0 +1,1214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DayOS — Prism Glass & Funky Arch Desktop Studio</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --d-blur: 26px;
+      --d-opacity: 0.62;
+      --d-radius: 20px;
+      --d-gap: 12px;
+      --d-border: 1px;
+      --d-glow: 0.42;
+      --d-grain: 0.04;
+      --d-primary: #22d3ee;
+      --d-secondary: #a855f7;
+      --d-tertiary: #34d399;
+      --d-audio: 0;
+      --d-bg-glass: rgba(15, 23, 42, var(--d-opacity));
+      --d-bg-glass-strong: rgba(10, 15, 30, min(0.92, calc(var(--d-opacity) + 0.18)));
+      --d-text: #f8fafc;
+      --d-text-muted: #94a3b8;
+      --d-edge: rgba(255, 255, 255, 0.22);
+      --d-ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --d-dur: 280ms;
+    }
+
+    body.light-glass {
+      --d-bg-glass: rgba(248, 250, 252, var(--d-opacity));
+      --d-bg-glass-strong: rgba(255, 255, 255, min(0.94, calc(var(--d-opacity) + 0.18)));
+      --d-text: #0f172a;
+      --d-text-muted: #475569;
+      --d-edge: rgba(15, 23, 42, 0.16);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #070b14;
+      color: var(--d-text);
+    }
+
+    #wallpaper-canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; }
+
+    .grain-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      opacity: var(--d-grain);
+      background-image: radial-gradient(rgba(255,255,255,0.45) 0.55px, transparent 0.55px);
+      background-size: 3px 3px;
+    }
+
+    .glass-surface {
+      background: var(--d-bg-glass);
+      backdrop-filter: blur(var(--d-blur)) saturate(165%);
+      -webkit-backdrop-filter: blur(var(--d-blur)) saturate(165%);
+      border: var(--d-border) solid var(--d-edge);
+      box-shadow:
+        0 20px 55px rgba(0, 0, 0, 0.36),
+        inset 0 1px 0 rgba(255, 255, 255, 0.24),
+        0 0 calc((28px + 22px * var(--d-audio)) * var(--d-glow)) color-mix(in srgb, var(--d-primary) 34%, transparent);
+      border-radius: var(--d-radius);
+      color: var(--d-text);
+      transition:
+        left var(--d-dur) var(--d-ease),
+        top var(--d-dur) var(--d-ease),
+        width var(--d-dur) var(--d-ease),
+        height var(--d-dur) var(--d-ease),
+        border-radius 220ms ease,
+        transform var(--d-dur) var(--d-ease),
+        opacity 180ms ease;
+    }
+
+    .glass-window.active {
+      border-color: color-mix(in srgb, var(--d-primary) 75%, rgba(255,255,255,0.5));
+      box-shadow:
+        0 24px 68px rgba(0, 0, 0, 0.45),
+        inset 0 1px 0 rgba(255, 255, 255, 0.32),
+        0 0 calc((36px + 28px * var(--d-audio)) * var(--d-glow)) color-mix(in srgb, var(--d-primary) 46%, var(--d-secondary) 20%);
+    }
+
+    .glass-window.dragging { transition: none !important; user-select: none; }
+
+    .glass-pill {
+      background: var(--d-bg-glass-strong);
+      backdrop-filter: blur(var(--d-blur)) saturate(180%);
+      -webkit-backdrop-filter: blur(var(--d-blur)) saturate(180%);
+      border: 1px solid var(--d-edge);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      color: var(--d-text);
+    }
+
+    .accent-btn {
+      background: linear-gradient(135deg, var(--d-primary), var(--d-secondary));
+      color: #06101b;
+      font-weight: 700;
+      box-shadow: 0 4px 18px color-mix(in srgb, var(--d-primary) 35%, transparent);
+    }
+    .accent-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+
+    .accent-ring {
+      border-color: color-mix(in srgb, var(--d-primary) 75%, transparent) !important;
+      background: color-mix(in srgb, var(--d-primary) 16%, transparent) !important;
+    }
+
+    .muted { color: var(--d-text-muted); }
+    input[type="range"] { accent-color: var(--d-primary); }
+    input[type="color"] {
+      -webkit-appearance: none;
+      border: 1px solid var(--d-edge);
+      border-radius: 10px;
+      padding: 0;
+      height: 28px;
+      width: 100%;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="color"]::-webkit-color-swatch-wrapper { padding: 2px; }
+    input[type="color"]::-webkit-color-swatch { border: none; border-radius: 7px; }
+
+    .scroll-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scroll-thin::-webkit-scrollbar-thumb {
+      background: color-mix(in srgb, var(--d-primary) 45%, rgba(148,163,184,0.35));
+      border-radius: 999px;
+    }
+    .win-header { cursor: grab; touch-action: none; }
+    .win-header:active { cursor: grabbing; }
+
+    .snap-trigger { position: relative; }
+    .snap-menu { display: none; position: absolute; right: 0; top: 115%; z-index: 90; }
+    .snap-trigger:hover .snap-menu { display: flex; }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.92) translateY(10px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .pop-in { animation: popIn var(--d-dur) var(--d-ease); }
+
+    @keyframes pulseBorder {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.55); }
+      50% { box-shadow: 0 0 0 12px rgba(244, 63, 94, 0); }
+    }
+    .edr-alert-pulse { animation: pulseBorder 1.6s infinite; }
+
+    #desktop-area { position: fixed; inset: 0; z-index: 10; overflow: hidden; }
+    .chip {
+      border: 1px solid var(--d-edge);
+      background: color-mix(in srgb, var(--d-bg-glass-strong) 65%, transparent);
+      border-radius: 999px;
+      padding: 2px 9px;
+      font-size: 11px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .viz-bar {
+      width: 6px;
+      min-height: 4px;
+      border-radius: 999px;
+      background: linear-gradient(to top, var(--d-primary), var(--d-secondary), var(--d-tertiary));
+      transition: height 75ms linear;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="wallpaper-canvas"></canvas>
+  <div class="grain-overlay"></div>
+
+  <!-- Morphing Shell Bar -->
+  <div id="shell-bar-host" class="fixed z-50 transition-all duration-300"></div>
+
+  <!-- Desktop Workspace Area -->
+  <div id="desktop-area">
+    <div id="desktop-watermark" class="pointer-events-none select-none fixed right-5 top-5 z-0 text-right opacity-85 hidden sm:block">
+      <div class="text-xs tracking-[0.22em] uppercase font-semibold" style="color: var(--d-primary)">DayOS 1.0 • Prism Glass</div>
+      <div id="watermark-sub" class="text-xs muted mt-0.5">Floating + Snap Layouts • ~412 MB idle RAM</div>
+    </div>
+
+    <!-- Floating Desktop Widgets Dock (right side) -->
+    <div id="desktop-widgets" class="fixed right-4 bottom-20 z-[5] hidden md:flex flex-col gap-2.5 w-56"></div>
+
+    <!-- Desktop Icons -->
+    <div id="desktop-icons" class="fixed left-4 top-16 sm:top-5 z-0 flex flex-col gap-2.5"></div>
+
+    <!-- Windows Layer -->
+    <div id="windows-layer" class="absolute inset-0"></div>
+  </div>
+
+  <!-- Start Menu / Fuzzy Palette -->
+  <div id="start-overlay" class="hidden fixed inset-0 z-[70] bg-black/25 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-surface w-full max-w-xl p-4 pop-in" style="background: var(--d-bg-glass-strong);">
+      <div class="flex items-center gap-2 pb-3 border-b border-white/15">
+        <span class="text-sm font-bold" style="color: var(--d-primary)">⌘</span>
+        <input id="start-search" type="text" placeholder="Search apps, archetypes, widgets, audio mode, or security…"
+          class="w-full bg-transparent outline-none text-sm placeholder:opacity-60" />
+        <button onclick="toggleStartMenu(false)" class="text-xs muted px-2 py-1 rounded-lg hover:bg-white/10">Esc</button>
+      </div>
+      <div id="start-results" class="mt-3 max-h-72 overflow-y-auto scroll-thin grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+      <div class="mt-3 pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs muted">
+        <span>Zero-trust sandboxed • Bootable ISO &amp; Smithay ready</span>
+        <div class="flex gap-2">
+          <button onclick="toggleLightMode()" class="px-2 py-1 rounded-lg border border-white/15 hover:bg-white/10">◐ Glass Mode</button>
+          <button onclick="exportThemeToml()" class="px-2 py-1 rounded-lg accent-btn">Export TOML</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- eBPF SIGSTOP Alert Modal -->
+  <div id="edr-modal" class="hidden fixed inset-0 z-[90] bg-black/55 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="glass-surface edr-alert-pulse w-full max-w-md p-5 border-rose-500/80" style="background: rgba(24, 10, 18, 0.92); color: #fff;">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-400/50 flex items-center justify-center text-lg">🛡</div>
+        <div>
+          <div class="text-xs uppercase tracking-widest text-rose-300 font-bold">eBPF libbpf ringbuf • SIGSTOP Frozen</div>
+          <div class="text-base font-bold">Ransomware Burst Intercepted</div>
+        </div>
+      </div>
+      <p class="text-xs text-slate-200 mt-3 leading-relaxed">
+        Process <code class="px-1.5 py-0.5 rounded bg-white/10 text-rose-200">crypt_stub.exe (pid 4120)</code> attempted <b>142 rapid renames in 2 seconds</b> inside <code class="px-1 rounded bg-white/10">/home/Docs</code>. The kernel paused the process tree before files were damaged.
+      </p>
+      <div class="mt-3 p-2.5 rounded-xl bg-black/40 border border-white/10 font-mono text-xs text-emerald-300">
+        nft add element inet dayos_firewall blocked_outbound_cgroups { "/user.slice/crypt_stub.exe.scope" }
+      </div>
+      <div class="mt-4 flex flex-wrap gap-2 justify-end">
+        <button onclick="resolveEdr('allow')" class="px-3 py-1.5 rounded-xl text-xs border border-white/20 hover:bg-white/10">Resume (Risky)</button>
+        <button onclick="resolveEdr('saferun')" class="px-3 py-1.5 rounded-xl text-xs bg-amber-400 text-slate-950 font-bold hover:brightness-110">Detonate in Safe Run</button>
+        <button onclick="resolveEdr('kill')" class="px-3 py-1.5 rounded-xl text-xs bg-rose-500 text-white font-bold hover:bg-rose-400">Kill Tree &amp; Block</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOML Export Modal -->
+  <div id="toml-modal" class="hidden fixed inset-0 z-[85] bg-black/45 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-surface w-full max-w-lg p-4" style="background: var(--d-bg-glass-strong);">
+      <div class="flex items-center justify-between pb-2 border-b border-white/15">
+        <div class="text-sm font-bold">Exported <code style="color: var(--d-primary)">dayos-theme.toml</code></div>
+        <button onclick="document.getElementById('toml-modal').classList.add('hidden')" class="text-xs muted px-2 py-1 rounded hover:bg-white/10">Close</button>
+      </div>
+      <pre id="toml-output" class="mt-3 p-3 rounded-xl bg-black/35 border border-white/10 text-xs font-mono overflow-x-auto max-h-80 scroll-thin text-cyan-200"></pre>
+      <div class="mt-3 flex items-center justify-between gap-2 text-xs">
+        <span id="copy-status" class="muted">Compatible with <code>day-theme</code> &amp; <code>day-compositor</code> (Smithay).</span>
+        <button onclick="copyToml()" class="px-3 py-1.5 rounded-xl accent-btn">Copy TOML</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const ARCHETYPES = {
+      'prism-glass': {
+        name: 'Prism Glass', tag: 'Liquid Frosted Glass', layout: 'floating', bar: 'pill',
+        blur: 26, opacity: 0.62, radius: 20, gap: 12, border: 1, glow: 0.42, grain: 0.04,
+        physics: 'silky', wallpaper: 'aurora', primary: '#22d3ee', secondary: '#a855f7', tertiary: '#34d399',
+        sound: 'crystal-soft', icons: 'squircle', light: false, audioReactive: true,
+      },
+      'funky-arch': {
+        name: 'Funky Arch', tag: 'BSP Tiling + Split Bar', layout: 'tiling', bar: 'arch-top',
+        blur: 18, opacity: 0.72, radius: 16, gap: 14, border: 2, glow: 0.75, grain: 0.07,
+        physics: 'bouncy', wallpaper: 'prism', primary: '#ff5da2', secondary: '#38bdf8', tertiary: '#facc15',
+        sound: 'synth-pop', icons: 'hexagon', light: false, audioReactive: true,
+      },
+      'windows-next': {
+        name: 'Windows Next', tag: 'Crisp Mica + Taskbar', layout: 'floating', bar: 'taskbar',
+        blur: 22, opacity: 0.78, radius: 12, gap: 8, border: 1, glow: 0.16, grain: 0.02,
+        physics: 'silky', wallpaper: 'mesh', primary: '#60a5fa', secondary: '#818cf8', tertiary: '#2dd4bf',
+        sound: 'fluent-chime', icons: 'rounded', light: false, audioReactive: false,
+      },
+      'cyber-bento': {
+        name: 'Cyber Bento', tag: 'Bento Island + Ribbon', layout: 'ribbon', bar: 'bento',
+        blur: 20, opacity: 0.68, radius: 22, gap: 14, border: 2, glow: 0.62, grain: 0.05,
+        physics: 'bouncy', wallpaper: 'grid', primary: '#a3e635', secondary: '#22d3ee', tertiary: '#f472b6',
+        sound: 'glitch-crisp', icons: 'pill', light: false, audioReactive: true,
+      },
+      'minimal-zen': {
+        name: 'Minimal Zen', tag: 'Whisper Slate + Low GPU', layout: 'tiling', bar: 'minimal',
+        blur: 10, opacity: 0.86, radius: 10, gap: 10, border: 1, glow: 0.05, grain: 0.01,
+        physics: 'instant', wallpaper: 'ink', primary: '#cbd5e1', secondary: '#94a3b8', tertiary: '#64748b',
+        sound: 'muted', icons: 'circle', light: false, audioReactive: false,
+      },
+      'neo-retro': {
+        name: 'Neo-Retro Y2K', tag: 'Candy Glass + Wobble', layout: 'floating', bar: 'pill',
+        blur: 30, opacity: 0.56, radius: 28, gap: 16, border: 2, glow: 0.82, grain: 0.08,
+        physics: 'wobbly', wallpaper: 'holo', primary: '#fb7185', secondary: '#fbbf24', tertiary: '#38bdf8',
+        sound: 'aqua-bubble', icons: 'blob', light: true, audioReactive: true,
+      },
+    };
+
+    const PALETTES = [
+      { name: 'Cyan/Violet', p: '#22d3ee', s: '#a855f7', t: '#34d399' },
+      { name: 'Funky Pop',   p: '#ff5da2', s: '#38bdf8', t: '#facc15' },
+      { name: 'Acid Lime',   p: '#a3e635', s: '#22d3ee', t: '#f472b6' },
+      { name: 'Sunset',      p: '#fb7185', s: '#fbbf24', t: '#38bdf8' },
+      { name: 'Emerald Ice', p: '#10b981', s: '#06b6d4', t: '#818cf8' },
+    ];
+
+    const PHYSICS = {
+      silky:   { ease: 'cubic-bezier(0.22, 1, 0.36, 1)', dur: '280ms' },
+      bouncy:  { ease: 'cubic-bezier(0.34, 1.56, 0.64, 1)', dur: '340ms' },
+      wobbly:  { ease: 'cubic-bezier(0.18, 1.85, 0.42, 0.92)', dur: '460ms' },
+      instant: { ease: 'linear', dur: '60ms' },
+    };
+
+    const APPS = [
+      { id: 'theme',     title: 'Personalize Studio',  short: 'Theme',   icon: '✦', desc: 'Glass, colors, audio & TOML' },
+      { id: 'widgets',   title: 'Lua / WASM Widgets',  short: 'Widgets', icon: '◫', desc: 'Audio bars, Pomodoro & live script' },
+      { id: 'uappd',     title: 'Universal Dispatcher',short: 'uappd',   icon: '⚡', desc: 'Inspect & launch .exe/.msi/.apk/.app' },
+      { id: 'edr',       title: 'Zero-Trust Shield',   short: 'Shield',  icon: '🛡', desc: 'libbpf ringbuf, firewall & Safe Run' },
+      { id: 'pkg',       title: 'Unified pkg Store',   short: 'Store',   icon: '📦', desc: 'SHA-256 CAS deduplicated store' },
+      { id: 'files',     title: 'Day Explorer',        short: 'Files',   icon: '🗂', desc: 'Virtual multi-OS drives' },
+      { id: 'blueprint', title: 'Blueprint & ISO',     short: 'Specs',   icon: '◈', desc: 'Smithay, ISO pipeline & roadmap' },
+    ];
+
+    const MOCK_BINARIES = [
+      { name: 'CyberEdit.exe', magic: '4D 5A (MZ / PE32+)', isa: 'x86_64', host: 'x86_64', engine: 'Wine (WoW64) + ntsync + DXVK', sandbox: 'windows_wine', note: 'Shared DXVK runtime deduplicated via Btrfs reflink.', safe: false },
+      { name: 'SetupSuite.msi', magic: 'D0 CF 11 E0 (OLE2 MSI)', isa: 'universal', host: 'x86_64', engine: 'Wine msiexec + isolated prefix', sandbox: 'windows_wine', note: 'Zero global registry pollution; uninstall deletes folder.', safe: false },
+      { name: 'DayGlasser.apk', magic: '50 4B 03 04 + AndroidManifest.xml', isa: 'universal (DEX)', host: 'x86_64', engine: 'Waydroid LXC + DMA-BUF zero-copy', sandbox: 'android_waydroid', note: 'Camera/Location denied until approved via tray.', safe: false },
+      { name: 'AudioLab.app', magic: 'CF FA ED FE (Mach-O 64)', isa: 'arm64', host: 'x86_64', engine: 'Darling + Metal-to-Vulkan', sandbox: 'macos_darling', note: 'Reality check: undocumented Metal 3 / FairPlay DRM / iCloud entitlements are isolated cleanly.', safe: false },
+      { name: 'Blender-arm64.elf', magic: '7F 45 4C 46 (EM_AARCH64)', isa: 'arm64', host: 'x86_64', engine: 'QEMU user-mode / ABI bridge + bwrap', sandbox: 'native_linux', note: 'Cross-ISA dynamic translation enabled transparently.', safe: false },
+      { name: 'FreeKeygen_v9.exe', magic: '4D 5A (unsigned PE32+)', isa: 'x86_64', host: 'x86_64', engine: 'Firecracker / KVM Safe Run micro-VM', sandbox: 'safe_run_microvm', note: 'Unsigned binary! Zero host files, zero LAN access. Closing window destroys VM.', safe: true },
+    ];
+
+    const STORE_APPS = [
+      { id: 'win-paint', name: 'Paint.NET', plat: 'Windows', sizeMb: 68, sharedMb: 420, installed: true },
+      { id: 'day-glasser', name: 'Day Glasser', plat: 'Android', sizeMb: 4, sharedMb: 190, installed: true },
+      { id: 'day-coder', name: 'Day Coder', plat: 'Linux', sizeMb: 52, sharedMb: 120, installed: true },
+      { id: 'win-obs', name: 'Legacy Utility.msi', plat: 'Windows', sizeMb: 34, sharedMb: 420, installed: false },
+      { id: 'mac-cli', name: 'Darwin CLI Pack', plat: 'macOS', sizeMb: 19, sharedMb: 95, installed: false },
+      { id: 'droid-notes', name: 'Pocket Notes.apk', plat: 'Android', sizeMb: 12, sharedMb: 190, installed: false },
+    ];
+
+    const DEFAULT_LUA_WIDGET = `-- Sandboxed DayOS Widget (Lua/WASM preview)
+title = "GPU Prism Node"
+metric = "48°C • 60 FPS"
+bar_pct = 62
+subtitle = "Smithay Dual-Kawase active"`;
+
+    let state = {
+      archetype: 'prism-glass',
+      cfg: { ...ARCHETYPES['prism-glass'] },
+      openWindows: ['theme', 'widgets', 'uappd'],
+      activeWindow: 'theme',
+      zCounter: 20,
+      winPos: {
+        theme:     { x: 92,  y: 44, w: 375, h: 570 },
+        widgets:   { x: 482, y: 44, w: 360, h: 350 },
+        uappd:     { x: 482, y: 408, w: 360, h: 250 },
+        edr:       { x: 180, y: 80, w: 430, h: 290 },
+        pkg:       { x: 160, y: 74, w: 460, h: 390 },
+        files:     { x: 130, y: 66, w: 490, h: 370 },
+        blueprint: { x: 200, y: 56, w: 500, h: 470 },
+      },
+      widgetsOn: { audio: true, stats: true, pomodoro: true, custom: true },
+      luaCode: DEFAULT_LUA_WIDGET,
+      pomoSec: 25 * 60,
+      pomoRunning: false,
+      audioMode: 'wave', // 'wave' | 'synth' | 'mic'
+      selectedBinary: 0,
+      launchLog: [],
+      firewall: { 'CyberEdit.exe': true, 'DayGlasser.apk': true, 'AudioLab.app': false, 'LegacyTelemetry.exe': false },
+      edrEvents: [
+        { level: 'RINGBUF', msg: 'day-edr ABI verified (56B RawEdrEvent)' },
+        { level: 'BLOCKED', msg: 'nftables dropped telemetry for LegacyTelemetry.exe' },
+      ],
+      selectedDrive: 'home',
+      storeApps: STORE_APPS.map(a => ({ ...a })),
+      activeWorkspace: 1,
+    };
+
+    function parseLuaWidget(code) {
+      const out = { title: 'Custom Widget', metric: 'OK', bar_pct: 50, subtitle: 'Lua/WASM Sandbox' };
+      code.split('\n').forEach(line => {
+        const m = line.match(/^\s*([a-z_]+)\s*=\s*(.+?)\s*$/);
+        if (!m) return;
+        const val = m[2].replace(/^["']|["']$/g, '');
+        if (m[1] === 'bar_pct') out.bar_pct = Math.max(0, Math.min(100, Number(val) || 0));
+        else if (m[1] in out) out[m[1]] = val;
+      });
+      return out;
+    }
+
+    function applyThemeVars() {
+      const c = state.cfg;
+      const r = document.documentElement.style;
+      const ph = PHYSICS[c.physics] || PHYSICS.silky;
+      r.setProperty('--d-blur', c.blur + 'px');
+      r.setProperty('--d-opacity', String(c.opacity));
+      r.setProperty('--d-radius', c.radius + 'px');
+      r.setProperty('--d-gap', c.gap + 'px');
+      r.setProperty('--d-border', c.border + 'px');
+      r.setProperty('--d-glow', String(c.glow));
+      r.setProperty('--d-grain', String(c.grain));
+      r.setProperty('--d-primary', c.primary);
+      r.setProperty('--d-secondary', c.secondary);
+      r.setProperty('--d-tertiary', c.tertiary);
+      r.setProperty('--d-ease', ph.ease);
+      r.setProperty('--d-dur', ph.dur);
+      document.body.classList.toggle('light-glass', !!c.light);
+
+      const wmSub = document.getElementById('watermark-sub');
+      if (wmSub) {
+        const modeTxt = c.layout === 'tiling' ? 'Funky BSP Auto-Tiling' : c.layout === 'ribbon' ? 'Scroll Ribbon Layout' : 'Floating + Snap Layouts';
+        wmSub.textContent = `${ARCHETYPES[state.archetype]?.name || 'Custom'} • ${modeTxt} • ~412 MB idle RAM`;
+      }
+      renderShellBar();
+      renderDesktopIcons();
+      renderDesktopWidgets();
+      layoutWindows();
+    }
+
+    function selectArchetype(id) {
+      state.archetype = id;
+      state.cfg = { ...ARCHETYPES[id] };
+      applyThemeVars();
+      if (state.openWindows.includes('theme')) renderWindowBody('theme');
+    }
+
+    function applyPalette(p, s, t) {
+      state.cfg.primary = p; state.cfg.secondary = s; state.cfg.tertiary = t;
+      applyThemeVars();
+      if (state.openWindows.includes('theme')) renderWindowBody('theme');
+    }
+
+    function toggleLightMode() { state.cfg.light = !state.cfg.light; applyThemeVars(); }
+
+    function updateCfg(key, val) {
+      state.cfg[key] = val;
+      applyThemeVars();
+      if (['layout', 'bar', 'wallpaper', 'physics', 'audioReactive'].includes(key)) {
+        if (state.openWindows.includes('theme')) renderWindowBody('theme');
+      }
+    }
+
+    function renderDesktopWidgets() {
+      const host = document.getElementById('desktop-widgets');
+      const cards = [];
+      if (state.widgetsOn.audio && state.cfg.audioReactive) {
+        const bars = Array.from({ length: 16 }, (_, i) => `<div class="viz-bar" id="viz-b-${i}" style="height:12px"></div>`).join('');
+        cards.push(`
+          <div class="glass-surface p-3" style="border-radius: calc(var(--d-radius) * 0.85)">
+            <div class="flex items-center justify-between text-xs mb-2">
+              <span class="font-bold">♪ Audio Spectrum</span>
+              <button onclick="cycleAudioMode()" class="chip hover:bg-white/15">${state.audioMode.toUpperCase()}</button>
+            </div>
+            <div class="flex items-end justify-between gap-1 h-12 px-1">${bars}</div>
+          </div>`);
+      }
+      if (state.widgetsOn.stats) {
+        cards.push(`
+          <div class="glass-surface p-3" style="border-radius: calc(var(--d-radius) * 0.85)">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold">◈ System Pulse</span>
+              <span class="font-mono" style="color: var(--d-tertiary)">eBPF OK</span>
+            </div>
+            <div class="mt-2 space-y-1.5 text-xs">
+              <div class="flex justify-between"><span class="muted">Idle RAM</span><span class="font-mono">412 MB / 8 GB</span></div>
+              <div class="h-1.5 rounded-full bg-white/10 overflow-hidden"><div class="h-full rounded-full" style="width:18%; background: linear-gradient(90deg, var(--d-primary), var(--d-secondary))"></div></div>
+            </div>
+          </div>`);
+      }
+      if (state.widgetsOn.pomodoro) {
+        const mm = String(Math.floor(state.pomoSec / 60)).padStart(2, '0');
+        const ss = String(state.pomoSec % 60).padStart(2, '0');
+        cards.push(`
+          <div class="glass-surface p-3" style="border-radius: calc(var(--d-radius) * 0.85)">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold">◷ Focus Timer</span>
+              <span class="font-mono text-sm font-bold" id="pomo-clock" style="color: var(--d-primary)">${mm}:${ss}</span>
+            </div>
+            <div class="flex gap-1.5 mt-2">
+              <button onclick="togglePomo()" class="flex-1 py-1 rounded-lg accent-btn text-xs">${state.pomoRunning ? 'Pause' : 'Start'}</button>
+              <button onclick="resetPomo()" class="px-2.5 py-1 rounded-lg border border-white/15 text-xs hover:bg-white/10">↺</button>
+            </div>
+          </div>`);
+      }
+      if (state.widgetsOn.custom) {
+        const w = parseLuaWidget(state.luaCode);
+        cards.push(`
+          <div class="glass-surface p-3" style="border-radius: calc(var(--d-radius) * 0.85)">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold">${w.title}</span>
+              <span class="chip">Lua</span>
+            </div>
+            <div class="text-sm font-mono font-bold mt-1" style="color: var(--d-secondary)">${w.metric}</div>
+            <div class="h-1.5 rounded-full bg-white/10 overflow-hidden mt-1.5"><div class="h-full rounded-full" style="width:${w.bar_pct}%; background: var(--d-primary)"></div></div>
+            <div class="muted mt-1" style="font-size:11px">${w.subtitle}</div>
+          </div>`);
+      }
+      host.innerHTML = cards.join('');
+    }
+
+    function renderDesktopIcons() {
+      const host = document.getElementById('desktop-icons');
+      const topBarOffset = state.cfg.bar === 'arch-top' || state.cfg.bar === 'bento';
+      host.style.top = topBarOffset ? '64px' : '20px';
+      const shape = state.cfg.icons === 'circle' ? '999px'
+        : state.cfg.icons === 'hexagon' ? '12px'
+        : state.cfg.icons === 'blob' ? '42% 58% 55% 45% / 48% 42% 58% 52%' : '14px';
+      host.innerHTML = APPS.map(app => `
+        <button onclick="openApp('${app.id}')" class="group flex flex-col items-center gap-1 w-16 text-center focus:outline-none">
+          <div class="w-10 h-10 flex items-center justify-center text-base glass-pill transition-transform group-hover:scale-110"
+            style="border-radius:${shape}; border-color: color-mix(in srgb, var(--d-primary) 35%, var(--d-edge));">
+            ${app.icon}
+          </div>
+          <span class="font-medium drop-shadow leading-tight" style="font-size:11px">${app.short}</span>
+        </button>`).join('');
+    }
+
+    function renderShellBar() {
+      const host = document.getElementById('shell-bar-host');
+      const bar = state.cfg.bar;
+      const clock = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const appButtons = APPS.map(app => {
+        const isOpen = state.openWindows.includes(app.id);
+        const isActive = state.activeWindow === app.id;
+        return `
+          <button onclick="openApp('${app.id}')" title="${app.title}"
+            class="relative px-2 py-1.5 rounded-xl flex items-center gap-1.5 text-xs font-medium transition-all hover:bg-white/15 ${isActive ? 'accent-ring border' : 'border border-transparent'}">
+            <span class="text-sm">${app.icon}</span>
+            <span class="hidden lg:inline">${app.short}</span>
+            ${isOpen ? `<span class="absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-3 h-1 rounded-full" style="background: var(--d-primary)"></span>` : ''}
+          </button>`;
+      }).join('');
+      const wsPills = [1, 2, 3, 4].map(n => `
+        <button onclick="state.activeWorkspace=${n}; renderShellBar(); layoutWindows();"
+          class="w-6 h-6 rounded-lg text-xs font-bold ${state.activeWorkspace === n ? 'accent-btn' : 'hover:bg-white/15 muted'}">${n}</button>`).join('');
+      const tray = `
+        <div class="flex items-center gap-1.5 text-xs">
+          <button onclick="cycleAudioMode()" title="Audio Reactive Mode" class="hidden sm:inline-flex px-2 py-1 rounded-lg hover:bg-white/15">♪</button>
+          <button onclick="openApp('edr')" class="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-white/15" style="color: var(--d-tertiary)">● <span class="hidden xl:inline">eBPF</span></button>
+          <button onclick="toggleLightMode()" class="px-2 py-1 rounded-lg hover:bg-white/15">◐</button>
+          <span class="font-mono font-semibold px-1">${clock}</span>
+        </div>`;
+
+      if (bar === 'arch-top') {
+        host.className = 'fixed top-2.5 left-3 right-3 z-50 flex flex-wrap items-center justify-between gap-2 pointer-events-none';
+        host.innerHTML = `
+          <div class="glass-pill pointer-events-auto rounded-2xl px-2.5 py-1.5 flex items-center gap-2">
+            <button onclick="toggleStartMenu(true)" class="px-2 py-1 rounded-xl accent-btn text-xs">◈ ARCH</button>
+            <div class="flex items-center gap-1">${wsPills}</div>
+          </div>
+          <div class="glass-pill pointer-events-auto rounded-2xl px-2 py-1 flex items-center gap-1 overflow-x-auto max-w-full">${appButtons}</div>
+          <div class="glass-pill pointer-events-auto rounded-2xl px-2.5 py-1.5">${tray}</div>`;
+      } else if (bar === 'taskbar') {
+        host.className = 'fixed bottom-0 left-0 right-0 z-50';
+        host.innerHTML = `
+          <div class="glass-pill rounded-none border-b-0 border-x-0 px-3 py-1.5 flex items-center justify-between gap-2">
+            <button onclick="toggleStartMenu(true)" class="px-3 py-1.5 rounded-lg accent-btn text-xs">⊞ Start</button>
+            <div class="flex items-center gap-1 overflow-x-auto">${appButtons}</div>
+            ${tray}
+          </div>`;
+      } else if (bar === 'bento') {
+        host.className = 'fixed top-3 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-24px)] max-w-4xl';
+        host.innerHTML = `
+          <div class="glass-pill rounded-3xl px-3 py-1.5 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <button onclick="toggleStartMenu(true)" class="w-8 h-8 rounded-2xl accent-btn text-xs flex items-center justify-center">✦</button>
+              <div class="hidden sm:flex items-center gap-1">${wsPills}</div>
+            </div>
+            <div class="flex items-center gap-1 overflow-x-auto">${appButtons}</div>
+            ${tray}
+          </div>`;
+      } else if (bar === 'minimal') {
+        host.className = 'fixed bottom-3 left-1/2 -translate-x-1/2 z-50';
+        host.innerHTML = `
+          <div class="glass-pill rounded-full px-2.5 py-1 flex items-center gap-1">
+            <button onclick="toggleStartMenu(true)" class="px-2 py-1 rounded-full hover:bg-white/15 text-xs font-bold">⌘</button>
+            ${APPS.map(a => `<button onclick="openApp('${a.id}')" title="${a.title}" class="w-8 h-8 rounded-full flex items-center justify-center hover:bg-white/15 ${state.openWindows.includes(a.id)?'border border-white/30':''}">${a.icon}</button>`).join('')}
+            <span class="text-xs font-mono px-2 muted">${clock}</span>
+          </div>`;
+      } else {
+        host.className = 'fixed bottom-3 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100%-20px)]';
+        host.innerHTML = `
+          <div class="glass-pill rounded-full px-3 py-1.5 flex items-center gap-1 overflow-x-auto">
+            <button onclick="toggleStartMenu(true)" class="px-2.5 py-1.5 rounded-full accent-btn text-xs shrink-0">◈ DayOS</button>
+            <div class="w-px h-5 bg-white/15 mx-0.5 shrink-0"></div>
+            ${appButtons}
+            <div class="w-px h-5 bg-white/15 mx-0.5 shrink-0 hidden sm:block"></div>
+            ${tray}
+          </div>`;
+      }
+    }
+
+    function openApp(id) {
+      if (!state.openWindows.includes(id)) state.openWindows.push(id);
+      state.activeWindow = id;
+      state.zCounter += 1;
+      renderWindows();
+      renderShellBar();
+      toggleStartMenu(false);
+    }
+
+    function closeApp(id) {
+      state.openWindows = state.openWindows.filter(w => w !== id);
+      if (state.activeWindow === id) state.activeWindow = state.openWindows[state.openWindows.length - 1] || null;
+      renderWindows();
+      renderShellBar();
+    }
+
+    function focusApp(id) {
+      state.activeWindow = id;
+      state.zCounter += 1;
+      const el = document.getElementById('win-' + id);
+      if (el) {
+        el.style.zIndex = state.zCounter;
+        document.querySelectorAll('.glass-window').forEach(w => w.classList.remove('active'));
+        el.classList.add('active');
+      }
+      renderShellBar();
+    }
+
+    function snapWindow(id, zone) {
+      const vw = window.innerWidth, vh = window.innerHeight;
+      const topPad = (state.cfg.bar === 'arch-top' || state.cfg.bar === 'bento') ? 62 : 14;
+      const botPad = (state.cfg.bar === 'arch-top' || state.cfg.bar === 'bento') ? 16 : 68;
+      const g = state.cfg.gap;
+      const availW = vw - g * 2 - (vw >= 900 ? 240 : 0);
+      const availH = vh - topPad - botPad - g;
+      if (zone === 'left') state.winPos[id] = { x: g, y: topPad, w: (availW - g) / 2, h: availH };
+      else if (zone === 'right') state.winPos[id] = { x: g + (availW + g) / 2, y: topPad, w: (availW - g) / 2, h: availH };
+      else if (zone === 'tl') state.winPos[id] = { x: g, y: topPad, w: (availW - g) / 2, h: (availH - g) / 2 };
+      else state.winPos[id] = { x: g, y: topPad, w: availW, h: availH };
+      applyWindowRect(id);
+    }
+
+    function applyWindowRect(id) {
+      const el = document.getElementById('win-' + id);
+      const p = state.winPos[id];
+      if (!el || !p) return;
+      el.style.left = Math.round(p.x) + 'px';
+      el.style.top = Math.round(p.y) + 'px';
+      el.style.width = Math.round(p.w) + 'px';
+      el.style.height = Math.round(p.h) + 'px';
+    }
+
+    function layoutWindows() {
+      const wins = state.openWindows;
+      if (!wins.length) return;
+      const vw = window.innerWidth, vh = window.innerHeight;
+      const isNarrow = vw < 700;
+      const leftPad = isNarrow ? 10 : 88;
+      const rightReserve = vw >= 980 ? 246 : 0;
+      const topPad = (state.cfg.bar === 'arch-top' || state.cfg.bar === 'bento') ? 66 : 16;
+      const botPad = (state.cfg.bar === 'arch-top' || state.cfg.bar === 'bento') ? 16 : 68;
+      const g = state.cfg.gap;
+      const W = Math.max(280, vw - leftPad - rightReserve - g);
+      const H = Math.max(280, vh - topPad - botPad);
+
+      if (state.cfg.layout === 'tiling' || isNarrow) {
+        if (isNarrow || wins.length === 1) {
+          wins.forEach(id => { state.winPos[id] = { x: leftPad, y: topPad, w: W, h: H }; });
+        } else if (wins.length === 2) {
+          const hw = (W - g) / 2;
+          state.winPos[wins[0]] = { x: leftPad, y: topPad, w: hw, h: H };
+          state.winPos[wins[1]] = { x: leftPad + hw + g, y: topPad, w: hw, h: H };
+        } else {
+          const masterW = Math.round(W * 0.48) - g / 2;
+          const stackW = W - masterW - g;
+          const stackH = (H - g * (wins.length - 2)) / (wins.length - 1);
+          state.winPos[wins[0]] = { x: leftPad, y: topPad, w: masterW, h: H };
+          for (let i = 1; i < wins.length; i++) {
+            state.winPos[wins[i]] = { x: leftPad + masterW + g, y: topPad + (i - 1) * (stackH + g), w: stackW, h: stackH };
+          }
+        }
+      } else if (state.cfg.layout === 'ribbon') {
+        const colW = Math.max(300, Math.min(400, (W - g * 2) / Math.min(wins.length, 3)));
+        wins.forEach((id, i) => { state.winPos[id] = { x: leftPad + i * (colW + g), y: topPad + 8, w: colW, h: H - 16 }; });
+      }
+      wins.forEach(applyWindowRect);
+    }
+
+    function renderWindows() {
+      const layer = document.getElementById('windows-layer');
+      Array.from(layer.children).forEach(el => {
+        if (!state.openWindows.includes(el.dataset.id)) el.remove();
+      });
+      state.openWindows.forEach(id => {
+        let el = document.getElementById('win-' + id);
+        if (!el) {
+          const app = APPS.find(a => a.id === id);
+          el = document.createElement('div');
+          el.id = 'win-' + id;
+          el.dataset.id = id;
+          el.className = 'glass-surface glass-window pop-in fixed flex flex-col overflow-hidden';
+          el.style.zIndex = state.zCounter;
+          el.onmousedown = () => focusApp(id);
+          el.innerHTML = `
+            <div class="win-header flex items-center justify-between px-3.5 py-2.5 border-b border-white/10 shrink-0"
+              onpointerdown="startDrag(event, '${id}')">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-sm">${app.icon}</span>
+                <span class="text-xs font-bold truncate">${app.title}</span>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <div class="snap-trigger hidden sm:block">
+                  <button onclick="event.stopPropagation(); snapWindow('${id}', 'max')" class="w-6 h-6 rounded-lg hover:bg-white/15 text-xs">▢</button>
+                  <div class="snap-menu glass-pill rounded-xl p-1.5 gap-1">
+                    <button onclick="event.stopPropagation(); snapWindow('${id}', 'left')" class="px-1.5 py-1 rounded hover:bg-white/15 text-xs">◧</button>
+                    <button onclick="event.stopPropagation(); snapWindow('${id}', 'right')" class="px-1.5 py-1 rounded hover:bg-white/15 text-xs">◨</button>
+                    <button onclick="event.stopPropagation(); snapWindow('${id}', 'tl')" class="px-1.5 py-1 rounded hover:bg-white/15 text-xs">◰</button>
+                    <button onclick="event.stopPropagation(); snapWindow('${id}', 'max')" class="px-1.5 py-1 rounded hover:bg-white/15 text-xs">■</button>
+                  </div>
+                </div>
+                <button onclick="event.stopPropagation(); closeApp('${id}')" class="w-6 h-6 rounded-lg hover:bg-rose-500/80 text-xs font-bold">✕</button>
+              </div>
+            </div>
+            <div id="win-body-${id}" class="flex-1 overflow-y-auto scroll-thin p-3.5 text-xs"></div>`;
+          layer.appendChild(el);
+          renderWindowBody(id);
+        }
+        el.classList.toggle('active', state.activeWindow === id);
+        if (state.activeWindow === id) el.style.zIndex = state.zCounter;
+      });
+      layoutWindows();
+    }
+
+    function sliderRow(label, key, min, max, step, display) {
+      return `
+        <div class="flex items-center gap-3">
+          <span class="w-24 muted shrink-0">${label}</span>
+          <input type="range" min="${min}" max="${max}" step="${step}" value="${state.cfg[key]}"
+            oninput="const v=Number(this.value); updateCfg('${key}', v); this.nextElementSibling.textContent = ('${key}'==='opacity'||'${key}'==='glow') ? Math.round(v*100)+'%' : v+' px';"
+            class="flex-1" />
+          <span class="w-12 text-right font-mono tabular-nums">${display}</span>
+        </div>`;
+    }
+
+    function renderWindowBody(id) {
+      const body = document.getElementById('win-body-' + id);
+      if (!body) return;
+
+      if (id === 'theme') {
+        const c = state.cfg;
+        body.innerHTML = `
+          <div class="space-y-3">
+            <div>
+              <div class="text-xs font-bold uppercase tracking-wider muted mb-1.5">Desktop Archetypes</div>
+              <div class="grid grid-cols-2 gap-1.5">
+                ${Object.entries(ARCHETYPES).map(([k, a]) => `
+                  <button onclick="selectArchetype('${k}')" class="p-2 rounded-xl border text-left transition-all hover:bg-white/10 ${state.archetype === k ? 'accent-ring' : 'border-white/15'}">
+                    <div class="flex items-center justify-between">
+                      <span class="font-bold text-xs">${a.name}</span>
+                      <span class="w-2.5 h-2.5 rounded-full" style="background: linear-gradient(135deg, ${a.primary}, ${a.secondary})"></span>
+                    </div>
+                    <div class="muted mt-0.5 leading-tight" style="font-size:11px">${a.tag}</div>
+                  </button>`).join('')}
+              </div>
+            </div>
+
+            <div class="pt-2 border-t border-white/10 space-y-2">
+              <div class="text-xs font-bold uppercase tracking-wider muted">Custom Colors</div>
+              <div class="grid grid-cols-3 gap-2">
+                <label class="text-center muted" style="font-size:11px">Primary<input type="color" value="${c.primary}" oninput="updateCfg('primary', this.value)" class="mt-1" /></label>
+                <label class="text-center muted" style="font-size:11px">Secondary<input type="color" value="${c.secondary}" oninput="updateCfg('secondary', this.value)" class="mt-1" /></label>
+                <label class="text-center muted" style="font-size:11px">Tertiary<input type="color" value="${c.tertiary}" oninput="updateCfg('tertiary', this.value)" class="mt-1" /></label>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${PALETTES.map(pl => `<button onclick="applyPalette('${pl.p}','${pl.s}','${pl.t}')" class="chip hover:bg-white/15"><span class="w-2 h-2 rounded-full" style="background:linear-gradient(135deg,${pl.p},${pl.s})"></span>${pl.name}</button>`).join('')}
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 pt-2 border-t border-white/10">
+              <select onchange="updateCfg('layout', this.value)" class="rounded-lg px-2 py-1.5 bg-black/30 border border-white/15 text-xs outline-none">
+                <option value="floating" ${c.layout==='floating'?'selected':''}>Floating + Snap</option>
+                <option value="tiling" ${c.layout==='tiling'?'selected':''}>Funky BSP Tiling</option>
+                <option value="ribbon" ${c.layout==='ribbon'?'selected':''}>Scroll Ribbon</option>
+              </select>
+              <select onchange="updateCfg('bar', this.value)" class="rounded-lg px-2 py-1.5 bg-black/30 border border-white/15 text-xs outline-none">
+                <option value="pill" ${c.bar==='pill'?'selected':''}>Floating Pill</option>
+                <option value="arch-top" ${c.bar==='arch-top'?'selected':''}>Split Arch Top</option>
+                <option value="taskbar" ${c.bar==='taskbar'?'selected':''}>Windows Taskbar</option>
+                <option value="bento" ${c.bar==='bento'?'selected':''}>Bento Island</option>
+                <option value="minimal" ${c.bar==='minimal'?'selected':''}>Minimal Dock</option>
+              </select>
+              <select onchange="updateCfg('wallpaper', this.value)" class="rounded-lg px-2 py-1.5 bg-black/30 border border-white/15 text-xs outline-none">
+                <option value="aurora" ${c.wallpaper==='aurora'?'selected':''}>Aurora Orbs</option>
+                <option value="prism" ${c.wallpaper==='prism'?'selected':''}>Prism Flow</option>
+                <option value="mesh" ${c.wallpaper==='mesh'?'selected':''}>Liquid Mesh</option>
+                <option value="grid" ${c.wallpaper==='grid'?'selected':''}>Synth Grid</option>
+                <option value="holo" ${c.wallpaper==='holo'?'selected':''}>Sunset Holo</option>
+                <option value="ink" ${c.wallpaper==='ink'?'selected':''}>Minimal Ink</option>
+              </select>
+              <select onchange="updateCfg('physics', this.value)" class="rounded-lg px-2 py-1.5 bg-black/30 border border-white/15 text-xs outline-none">
+                <option value="silky" ${c.physics==='silky'?'selected':''}>Silky Spring</option>
+                <option value="bouncy" ${c.physics==='bouncy'?'selected':''}>Funky Bouncy</option>
+                <option value="wobbly" ${c.physics==='wobbly'?'selected':''}>Wobbly Gel</option>
+                <option value="instant" ${c.physics==='instant'?'selected':''}>Zero Latency</option>
+              </select>
+            </div>
+
+            <div class="space-y-1.5 pt-1 border-t border-white/10">
+              ${sliderRow('Glass Blur', 'blur', 0, 40, 1, c.blur + ' px')}
+              ${sliderRow('Opacity', 'opacity', 0.35, 0.94, 0.02, Math.round(c.opacity * 100) + '%')}
+              ${sliderRow('Corner Radius', 'radius', 0, 32, 1, c.radius + ' px')}
+              ${sliderRow('Tiling Gap', 'gap', 0, 24, 1, c.gap + ' px')}
+              ${sliderRow('Prism Glow', 'glow', 0, 1, 0.05, Math.round(c.glow * 100) + '%')}
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-white/10">
+              <button onclick="updateCfg('audioReactive', !state.cfg.audioReactive)" class="px-2.5 py-1.5 rounded-xl border text-xs font-semibold ${c.audioReactive ? 'accent-ring' : 'border-white/15'}">♪ Audio Glow: ${c.audioReactive ? 'ON' : 'OFF'}</button>
+              <button onclick="toggleLightMode()" class="px-2.5 py-1.5 rounded-xl border border-white/15 text-xs hover:bg-white/10">◐ ${c.light ? 'Dark' : 'Light'}</button>
+              <button onclick="exportThemeToml()" class="px-3 py-1.5 rounded-xl accent-btn text-xs">TOML</button>
+            </div>
+          </div>`;
+      }
+
+      if (id === 'widgets') {
+        body.innerHTML = `
+          <div class="space-y-3">
+            <div class="flex flex-wrap gap-1.5">
+              ${[['audio','♪ Audio Bars'],['stats','◈ Pulse'],['pomodoro','◷ Pomodoro'],['custom','Lua Widget']].map(([k, lbl]) => `
+                <button onclick="state.widgetsOn['${k}']=!state.widgetsOn['${k}']; renderDesktopWidgets(); renderWindowBody('widgets');"
+                  class="px-2.5 py-1 rounded-xl border text-xs font-semibold ${state.widgetsOn[k] ? 'accent-ring' : 'border-white/15 muted'}">${lbl}</button>
+              `).join('')}
+            </div>
+            <div class="p-2.5 rounded-xl bg-black/25 border border-white/10 flex items-center justify-between gap-2">
+              <div>
+                <div class="font-bold">Audio-Reactive Source</div>
+                <div class="muted" style="font-size:11px">Drives visualizer bars &amp; prism border pulse</div>
+              </div>
+              <button onclick="cycleAudioMode(); renderWindowBody('widgets');" class="px-3 py-1.5 rounded-xl accent-btn text-xs">${state.audioMode.toUpperCase()}</button>
+            </div>
+            <div>
+              <div class="font-bold mb-1 muted">Live Lua / WASM Widget Sandbox</div>
+              <textarea id="lua-editor" oninput="state.luaCode=this.value; renderDesktopWidgets();"
+                class="w-full h-32 p-2.5 rounded-xl bg-black/35 border border-white/15 font-mono text-xs outline-none text-cyan-200 scroll-thin">${state.luaCode}</textarea>
+              <div class="muted mt-1" style="font-size:11px">Edit <code>title</code>, <code>metric</code>, <code>bar_pct</code>, or <code>subtitle</code> to live-update the glass widget!</div>
+            </div>
+          </div>`;
+      }
+
+      if (id === 'uappd') {
+        const b = MOCK_BINARIES[state.selectedBinary];
+        body.innerHTML = `
+          <div class="space-y-2.5">
+            <div class="flex flex-wrap gap-1.5">
+              ${MOCK_BINARIES.map((item, i) => `
+                <button onclick="state.selectedBinary=${i}; renderWindowBody('uappd');"
+                  class="px-2 py-1 rounded-lg border text-xs ${i===state.selectedBinary?'accent-ring font-bold':'border-white/15 hover:bg-white/10'}">
+                  ${item.safe ? '⚠ ' : ''}${item.name}
+                </button>`).join('')}
+            </div>
+            <div class="p-2.5 rounded-xl bg-black/30 border border-white/10 space-y-1 font-mono text-xs">
+              <div><span class="muted">MAGIC :</span> <span style="color: var(--d-primary)">${b.magic}</span></div>
+              <div><span class="muted">ISA   :</span> ${b.isa} → ${b.host}</div>
+              <div><span class="muted">ENGINE:</span> <span class="font-bold">${b.engine}</span></div>
+            </div>
+            <div class="text-xs px-2.5 py-2 rounded-xl border ${b.safe ? 'border-amber-400/50 bg-amber-500/15 text-amber-200' : 'border-white/10 bg-white/5'}">${b.note}</div>
+            <div class="flex gap-2">
+              <button onclick="launchBinary(false)" class="flex-1 py-1.5 rounded-xl accent-btn">Launch Sandboxed</button>
+              <button onclick="launchBinary(true)" class="px-3 py-1.5 rounded-xl border border-amber-400/60 text-amber-300 font-semibold hover:bg-amber-400/15">Safe Run VM</button>
+            </div>
+            ${state.launchLog.length ? `<div class="space-y-1 pt-1 border-t border-white/10 font-mono text-xs muted">${state.launchLog.slice(0,2).map(l=>`<div>${l}</div>`).join('')}</div>` : ''}
+          </div>`;
+      }
+
+      if (id === 'edr') {
+        body.innerHTML = `
+          <div class="space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <div class="font-bold text-xs" style="color: var(--d-tertiary)">● libbpf ringbuf Active</div>
+                <div class="muted text-xs">CO-RE probe dayos_edr.bpf.o + nftables</div>
+              </div>
+              <button onclick="triggerRansomware()" class="px-2.5 py-1.5 rounded-xl bg-rose-500 text-white font-bold text-xs hover:bg-rose-400">Simulate Attack</button>
+            </div>
+            <div class="space-y-1.5">
+              ${Object.entries(state.firewall).map(([app, allowed]) => `
+                <div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-black/25 border border-white/10">
+                  <span class="font-mono text-xs">${app}</span>
+                  <button onclick="toggleFw('${app}')" class="px-2.5 py-0.5 rounded-full text-xs font-bold ${allowed ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-400/40' : 'bg-rose-500/25 text-rose-300 border border-rose-400/40'}">${allowed ? 'Allowed' : 'Blocked'}</button>
+                </div>`).join('')}
+            </div>
+            <div class="space-y-1 pt-1 border-t border-white/10">
+              ${state.edrEvents.slice(0,3).map(e => `<div class="text-xs"><span class="font-mono font-bold" style="color: var(--d-secondary)">[${e.level}]</span> ${e.msg}</div>`).join('')}
+            </div>
+          </div>`;
+      }
+
+      if (id === 'pkg') {
+        const installed = state.storeApps.filter(a => a.installed);
+        const totalUnique = installed.reduce((s, a) => s + a.sizeMb, 0);
+        const uniqueShared = new Set(installed.map(a => a.plat + ':' + a.sharedMb));
+        const dedupSaved = installed.reduce((s, a) => s + a.sharedMb, 0) - Array.from(uniqueShared).reduce((s, k) => s + Number(k.split(':')[1]), 0);
+        body.innerHTML = `
+          <div class="space-y-3">
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="p-2 rounded-xl bg-black/25 border border-white/10"><div class="text-base font-bold" style="color: var(--d-primary)">${installed.length}</div><div class="muted" style="font-size:11px">Sandboxed</div></div>
+              <div class="p-2 rounded-xl bg-black/25 border border-white/10"><div class="text-base font-bold">${totalUnique} MB</div><div class="muted" style="font-size:11px">App Data</div></div>
+              <div class="p-2 rounded-xl bg-black/25 border border-white/10"><div class="text-base font-bold" style="color: var(--d-tertiary)">${Math.max(0, dedupSaved)} MB</div><div class="muted" style="font-size:11px">CAS Saved</div></div>
+            </div>
+            <div class="space-y-2">
+              ${state.storeApps.map((a, i) => `
+                <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-black/25 border border-white/10">
+                  <div>
+                    <div class="font-bold">${a.name} <span class="chip ml-1">${a.plat}</span></div>
+                    <div class="muted mt-0.5">${a.sizeMb} MB + ${a.sharedMb} MB shared runtime</div>
+                  </div>
+                  <button onclick="toggleStoreApp(${i})" class="px-3 py-1 rounded-xl text-xs font-bold ${a.installed ? 'border border-white/20 hover:bg-rose-500/30' : 'accent-btn'}">${a.installed ? 'Remove' : 'Install'}</button>
+                </div>`).join('')}
+            </div>
+          </div>`;
+      }
+
+      if (id === 'files') {
+        const drives = {
+          home:  ['Documents/', 'Downloads/', 'Themes/funky-arch.toml', 'Widgets/gpu_node.lua'],
+          linux: ['/usr (EROFS dm-verity RO)', '/etc (overlayfs)', '/var/lib/daypkg/cas/', '/.snapshots/hourly-04'],
+          win:   ['C:\\Program Files\\CyberEdit', 'C:\\Users\\Day\\AppData (isolated)', 'Shared DXVK Runtime (reflink)'],
+          droid: ['/sdcard/Download/DayGlasser.apk', '/data/app/ (sandboxed)', 'DMA-BUF Surface Bridge'],
+          mac:   ['/Applications/AudioLab.app', 'Darling Darwin Prefix', 'Supported Cocoa / CLI List'],
+        };
+        body.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div class="space-y-1">
+              ${[['home','⌂ Home'],['linux','🐧 Linux /'],['win','⊞ Windows C:\\'],['droid','◈ Android'],['mac','⌘ macOS']].map(([k, lbl]) => `
+                <button onclick="state.selectedDrive='${k}'; renderWindowBody('files');" class="w-full text-left px-2.5 py-1.5 rounded-xl border ${state.selectedDrive===k?'accent-ring font-bold':'border-transparent hover:bg-white/10'}">${lbl}</button>`).join('')}
+            </div>
+            <div class="sm:col-span-2 p-2.5 rounded-xl bg-black/25 border border-white/10 space-y-1.5 font-mono">
+              ${(drives[state.selectedDrive] || []).map(f => `<div class="px-2 py-1.5 rounded-lg hover:bg-white/10 flex justify-between"><span>${f}</span><span class="muted">→</span></div>`).join('')}
+            </div>
+          </div>`;
+      }
+
+      if (id === 'blueprint') {
+        body.innerHTML = `
+          <div class="space-y-2.5 leading-relaxed">
+            <div class="p-2.5 rounded-xl bg-white/5 border border-white/15">
+              <b>Repo:</b> <code>github.com/RaceAnime/dayos</code><br/>
+              <b>Rust Crates:</b> <code>uappd</code>, <code>pkg</code>, <code>day-theme</code>, <code>day-edr</code> (libbpf ringbuf), <code>day-compositor</code> (Smithay layout/shader core)<br/>
+              <b>Bootable ISO:</b> <code>iso/build-iso.sh</code> produces hybrid UEFI + BIOS <code>dayos-1.0-prism-glass-x86_64.iso</code>.
+            </div>
+            <div class="p-2.5 rounded-xl bg-black/25 border border-white/10 font-mono text-xs">
+              day-compositor plan 3 funky-arch.toml<br/>
+              day-edr --features libbpf listen security/edr/dayos_edr.bpf.o<br/>
+              bash iso/build-iso.sh
+            </div>
+            <div class="muted text-xs">
+              This interactive desktop previews the expressive glass shell, audio-reactive shaders, and Lua/WASM widget model. Native hardware compositing runs inside <code>day-compositor</code> on Wayland/DRM/KMS.
+            </div>
+          </div>`;
+      }
+    }
+
+    function launchBinary(forceSafeRun) {
+      const b = MOCK_BINARIES[state.selectedBinary];
+      state.launchLog.unshift(`✓ [${forceSafeRun || b.safe ? 'SAFE-RUN VM' : b.sandbox.toUpperCase()}] ${b.name}`);
+      renderWindowBody('uappd');
+    }
+
+    function toggleFw(app) {
+      state.firewall[app] = !state.firewall[app];
+      state.edrEvents.unshift({ level: state.firewall[app] ? 'ALLOW' : 'BLOCKED', msg: `nftables ${state.firewall[app] ? 'restored' : 'dropped'} ${app}` });
+      renderWindowBody('edr');
+    }
+
+    function toggleStoreApp(i) { state.storeApps[i].installed = !state.storeApps[i].installed; renderWindowBody('pkg'); }
+    function triggerRansomware() { document.getElementById('edr-modal').classList.remove('hidden'); }
+    function resolveEdr(a) {
+      document.getElementById('edr-modal').classList.add('hidden');
+      const m = { kill: 'Killed crypt_stub.exe & blocked cgroup.', saferun: 'Detonating inside zero-LAN Safe Run micro-VM.', allow: 'Overrode SIGSTOP once; watch active.' };
+      state.edrEvents.unshift({ level: a.toUpperCase(), msg: m[a] });
+      openApp('edr'); renderWindowBody('edr');
+    }
+
+    // Pomodoro timer
+    setInterval(() => {
+      if (state.pomoRunning && state.pomoSec > 0) {
+        state.pomoSec--;
+        const el = document.getElementById('pomo-clock');
+        if (el) el.textContent = `${String(Math.floor(state.pomoSec/60)).padStart(2,'0')}:${String(state.pomoSec%60).padStart(2,'0')}`;
+      }
+    }, 1000);
+    function togglePomo() { state.pomoRunning = !state.pomoRunning; renderDesktopWidgets(); }
+    function resetPomo() { state.pomoRunning = false; state.pomoSec = 25 * 60; renderDesktopWidgets(); }
+
+    // Audio-reactive visualizer (wave / Web Audio synth beat / mic)
+    let audioCtx = null, analyser = null, freqData = null, synthTimer = null;
+    function stopAudioStreams() {
+      if (synthTimer) { clearInterval(synthTimer); synthTimer = null; }
+      analyser = null;
+    }
+    async function cycleAudioMode() {
+      const order = ['wave', 'synth', 'mic'];
+      state.audioMode = order[(order.indexOf(state.audioMode) + 1) % order.length];
+      stopAudioStreams();
+      if (state.audioMode === 'synth') {
+        try {
+          audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === 'suspended') await audioCtx.resume();
+          analyser = audioCtx.createAnalyser();
+          analyser.fftSize = 64;
+          freqData = new Uint8Array(analyser.frequencyBinCount);
+          const master = audioCtx.createGain(); master.gain.value = 0.08;
+          master.connect(analyser); analyser.connect(audioCtx.destination);
+          let step = 0;
+          const notes = [110, 146.83, 164.81, 220, 196, 146.83, 261.63, 220];
+          synthTimer = setInterval(() => {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = step % 2 === 0 ? 'sawtooth' : 'triangle';
+            osc.frequency.setValueAtTime(notes[step % notes.length], audioCtx.currentTime);
+            g.gain.setValueAtTime(0.45, audioCtx.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.22);
+            osc.connect(g); g.connect(master); osc.start(); osc.stop(audioCtx.currentTime + 0.24);
+            step++;
+          }, 260);
+        } catch { state.audioMode = 'wave'; }
+      } else if (state.audioMode === 'mic') {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+          const src = audioCtx.createMediaStreamSource(stream);
+          analyser = audioCtx.createAnalyser(); analyser.fftSize = 64;
+          freqData = new Uint8Array(analyser.frequencyBinCount);
+          src.connect(analyser);
+        } catch { state.audioMode = 'wave'; }
+      }
+      renderDesktopWidgets();
+    }
+
+    function toggleStartMenu(show) {
+      const el = document.getElementById('start-overlay');
+      const open = typeof show === 'boolean' ? show : el.classList.contains('hidden');
+      el.classList.toggle('hidden', !open);
+      if (open) { const inp = document.getElementById('start-search'); inp.value = ''; renderStartResults(''); setTimeout(() => inp.focus(), 40); }
+    }
+    function renderStartResults(q) {
+      const query = q.trim().toLowerCase();
+      const items = [
+        ...APPS.map(a => ({ label: a.title, sub: a.desc, icon: a.icon, run: () => openApp(a.id) })),
+        ...Object.entries(ARCHETYPES).map(([k, a]) => ({ label: 'Theme: ' + a.name, sub: a.tag, icon: '✦', run: () => { selectArchetype(k); toggleStartMenu(false); } })),
+        { label: 'Toggle Synth Audio Bars', sub: 'Cycle Wave / Synth / Mic visualizer', icon: '♪', run: () => { cycleAudioMode(); toggleStartMenu(false); } },
+        { label: 'Simulate Ransomware Attack', sub: 'Trigger eBPF SIGSTOP EDR prompt', icon: '🛡', run: () => { toggleStartMenu(false); triggerRansomware(); } },
+        { label: 'Export dayos-theme.toml', sub: 'Export for Rust day-theme & Smithay', icon: '⤓', run: () => { toggleStartMenu(false); exportThemeToml(); } },
+      ].filter(i => !query || (i.label + ' ' + i.sub).toLowerCase().includes(query));
+      const host = document.getElementById('start-results');
+      host.innerHTML = items.map(item => `
+        <button class="p-2.5 rounded-xl border border-white/10 hover:bg-white/10 flex items-center gap-2.5 text-left">
+          <span class="text-base">${item.icon}</span>
+          <div class="min-w-0"><div class="text-xs font-bold truncate">${item.label}</div><div class="muted truncate" style="font-size:11px">${item.sub}</div></div>
+        </button>`).join('');
+      Array.from(host.children).forEach((b, i) => b.onclick = items[i].run);
+    }
+
+    function exportThemeToml() {
+      const c = state.cfg;
+      document.getElementById('toml-output').textContent = `[theme]
+id = "${state.archetype}"
+name = "${ARCHETYPES[state.archetype]?.name || 'Custom Glass'}"
+light_mode = ${!!c.light}
+
+[shell]
+layout_mode = "${c.layout === 'tiling' ? 'bsp-tiling' : c.layout === 'ribbon' ? 'scroll-ribbon' : 'floating-snap'}"
+taskbar_style = "${c.bar}"
+icon_shape = "${c.icons}"
+sound_pack = "${c.sound}"
+
+[glass]
+blur_px = ${c.blur}
+glass_opacity = ${c.opacity.toFixed(2)}
+corner_radius_px = ${c.radius}
+window_gap_px = ${c.gap}
+border_width_px = ${c.border}
+refraction_chromatic = ${c.glow.toFixed(2)}
+noise_grain = ${c.grain.toFixed(2)}
+
+[motion]
+physics = "${c.physics}"
+wallpaper_shader = "${c.wallpaper}"
+
+[palette]
+primary = "${c.primary}"
+secondary = "${c.secondary}"
+tertiary = "${c.tertiary}"
+
+[widgets]
+audio_visualizer = ${!!c.audioReactive}
+system_shield = ${!!state.widgetsOn.stats}
+pomodoro_clock = ${!!state.widgetsOn.pomodoro}
+lua_wasm_sandbox = ${!!state.widgetsOn.custom}`;
+      document.getElementById('copy-status').textContent = 'Compatible with day-theme & day-compositor (Smithay).';
+      document.getElementById('toml-modal').classList.remove('hidden');
+    }
+    function copyToml() {
+      navigator.clipboard?.writeText(document.getElementById('toml-output').textContent).catch(() => {});
+      document.getElementById('copy-status').textContent = '✓ Copied to clipboard!';
+    }
+
+    // Window drag (touch + pointer safe)
+    let dragState = null;
+    function startDrag(ev, id) {
+      if (ev.target.closest('button')) return;
+      focusApp(id);
+      if (state.cfg.layout === 'tiling') return;
+      const p = state.winPos[id];
+      dragState = { id, sx: ev.clientX, sy: ev.clientY, ox: p.x, oy: p.y };
+      document.getElementById('win-' + id)?.classList.add('dragging');
+      window.addEventListener('pointermove', onDrag);
+      window.addEventListener('pointerup', stopDrag);
+      window.addEventListener('pointercancel', stopDrag);
+    }
+    function onDrag(ev) {
+      if (!dragState) return;
+      const p = state.winPos[dragState.id];
+      p.x = dragState.ox + (ev.clientX - dragState.sx);
+      p.y = Math.max(8, dragState.oy + (ev.clientY - dragState.sy));
+      applyWindowRect(dragState.id);
+    }
+    function stopDrag() {
+      if (!dragState) return;
+      document.getElementById('win-' + dragState.id)?.classList.remove('dragging');
+      dragState = null;
+      window.removeEventListener('pointermove', onDrag);
+      window.removeEventListener('pointerup', stopDrag);
+      window.removeEventListener('pointercancel', stopDrag);
+    }
+
+    // Wallpaper & Audio Animation Loop
+    const canvas = document.getElementById('wallpaper-canvas');
+    const ctx = canvas.getContext('2d');
+    let t = 0;
+    function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; layoutWindows(); }
+    window.addEventListener('resize', resizeCanvas);
+
+    function frame() {
+      t += 0.008;
+      // Update audio bars & glow energy
+      let energy = 0;
+      if (state.cfg.audioReactive) {
+        if (analyser && freqData) {
+          analyser.getByteFrequencyData(freqData);
+          for (let i = 0; i < 16; i++) {
+            const v = (freqData[i] || 0) / 255;
+            energy += v;
+            const bar = document.getElementById('viz-b-' + i);
+            if (bar) bar.style.height = Math.max(5, Math.round(v * 44)) + 'px';
+          }
+          energy /= 16;
+        } else {
+          for (let i = 0; i < 16; i++) {
+            const v = 0.25 + 0.55 * Math.abs(Math.sin(t * 4.5 + i * 0.45)) * Math.abs(Math.cos(t * 1.9 + i * 0.2));
+            energy += v;
+            const bar = document.getElementById('viz-b-' + i);
+            if (bar) bar.style.height = Math.max(5, Math.round(v * 42)) + 'px';
+          }
+          energy /= 16;
+        }
+      }
+      document.documentElement.style.setProperty('--d-audio', energy.toFixed(3));
+
+      const w = canvas.width, h = canvas.height, c = state.cfg, isLight = !!c.light;
+      if (c.wallpaper === 'ink') {
+        const g = ctx.createLinearGradient(0, 0, w, h);
+        g.addColorStop(0, isLight ? '#eef2f6' : '#0b0f17'); g.addColorStop(1, isLight ? '#dbe2ea' : '#131a26');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      } else if (c.wallpaper === 'grid') {
+        const bg = ctx.createLinearGradient(0, 0, 0, h);
+        bg.addColorStop(0, isLight ? '#e8f5ff' : '#070b14'); bg.addColorStop(0.6, isLight ? '#f3e8ff' : '#0f172a'); bg.addColorStop(1, isLight ? '#ecfccb' : '#112214');
+        ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = c.primary + '44'; ctx.lineWidth = 1;
+        const step = 48, shift = (t * 44) % step;
+        for (let x = -w; x < w * 2; x += step) { ctx.beginPath(); ctx.moveTo(x, h * 0.45); ctx.lineTo((x - w/2) * 2.8 + w/2, h); ctx.stroke(); }
+        for (let y = h * 0.45; y < h; y += step * 0.55) { ctx.beginPath(); ctx.moveTo(0, y + shift * 0.4); ctx.lineTo(w, y + shift * 0.4); ctx.stroke(); }
+      } else {
+        const base = ctx.createLinearGradient(0, 0, w, h);
+        if (isLight) {
+          base.addColorStop(0, c.wallpaper === 'holo' ? '#fff1f2' : '#f0f9ff');
+          base.addColorStop(0.5, c.wallpaper === 'holo' ? '#fef3c7' : '#f5f3ff');
+          base.addColorStop(1, '#e0f2fe');
+        } else {
+          base.addColorStop(0, '#050814');
+          base.addColorStop(0.5, c.wallpaper === 'prism' ? '#170c29' : '#0a1428');
+          base.addColorStop(1, '#07111e');
+        }
+        ctx.fillStyle = base; ctx.fillRect(0, 0, w, h);
+        const pulse = 1 + energy * 0.14;
+        [
+          { x: w * (0.24 + 0.14 * Math.sin(t * 0.9)), y: h * (0.3 + 0.12 * Math.cos(t * 0.7)), r: Math.max(w, h) * 0.34 * pulse, col: c.primary },
+          { x: w * (0.76 + 0.12 * Math.cos(t * 0.6)), y: h * (0.38 + 0.16 * Math.sin(t * 0.8)), r: Math.max(w, h) * 0.36 * pulse, col: c.secondary },
+          { x: w * (0.52 + 0.18 * Math.sin(t * 0.5 + 1.4)), y: h * (0.78 + 0.1 * Math.cos(t * 0.9)), r: Math.max(w, h) * 0.30 * pulse, col: c.tertiary },
+        ].forEach(o => {
+          const rg = ctx.createRadialGradient(o.x, o.y, 10, o.x, o.y, o.r);
+          rg.addColorStop(0, o.col + (isLight ? '77' : '66'));
+          rg.addColorStop(0.55, o.col + (isLight ? '28' : '22'));
+          rg.addColorStop(1, 'transparent');
+          ctx.fillStyle = rg; ctx.fillRect(0, 0, w, h);
+        });
+      }
+      requestAnimationFrame(frame);
+    }
+
+    document.getElementById('start-search').addEventListener('input', e => renderStartResults(e.target.value));
+    window.addEventListener('keydown', e => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); toggleStartMenu(); }
+      else if (e.key === 'Escape') { toggleStartMenu(false); document.getElementById('toml-modal').classList.add('hidden'); }
+    });
+
+    setInterval(renderShellBar, 30000);
+    resizeCanvas();
+    applyThemeVars();
+    renderWindows();
+    frame();
+  </script>
+</body>
+</html>

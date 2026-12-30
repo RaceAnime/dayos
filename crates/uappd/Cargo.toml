@@ -1,0 +1,9 @@
+[package]
+name = "uappd"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "uappd"
+path = "src/main.rs"

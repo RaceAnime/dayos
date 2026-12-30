@@ -1,0 +1,63 @@
+# DayOS Mandatory Per-App Sandbox Profiles (Bubblewrap + Landlock LSM + cgroups v2)
+# Apps cannot touch ~/.ssh, browser cookies, or other apps' sandboxes without XDG Portal consent.
+
+[defaults]
+deny_paths = [
+    "$HOME/.ssh",
+    "$HOME/.gnupg",
+    "$HOME/.config/dayos-vault",
+    "$HOME/.mozilla",
+    "$HOME/.config/chromium",
+    "/var/lib/apps",
+]
+allowed_ro_paths = ["/usr", "/lib", "/lib64", "/etc/fonts", "/etc/ssl/certs"]
+enable_user_ns = true
+enable_pid_ns = true
+enable_ipc_ns = true
+enable_landlock = true
+require_xdg_portal_for_files = true
+
+[profiles.native_linux]
+description = "Sandboxed ELF / AppImage / Flatpak application"
+network = "prompt"
+gpu = true
+audio = "pipewire"
+max_memory_mb = 4096
+allow_ptrace = false
+allow_rwx_mprotect = false
+
+[profiles.windows_wine]
+description = "Isolated Wine (WoW64) + ntsync + DXVK/VKD3D-Proton prefix"
+network = "prompt"
+gpu = true
+audio = "pipewire"
+wine_ntsync = true
+prefix_isolation = "per-app"
+shared_runtime_dedup = "btrfs-reflink"
+block_registry_escape = true
+allow_rwx_mprotect = true # JIT/DRMs common in Win32; monitored strictly by day-edr
+
+[profiles.android_waydroid]
+description = "Trimmed AOSP LXC container with DMA-BUF zero-copy Wayland bridge"
+network = "toggleable-tray"
+gpu = "virgl-or-mesa-dri"
+audio = "pipewire"
+optional_microg = true
+permissions = ["camera:deny", "mic:prompt", "location:deny", "contacts:deny", "storage:portal"]
+
+[profiles.macos_darling]
+description = "Darling Mach-O Darwin API compatibility layer (honest capability gating)"
+network = "prompt"
+gpu = "metal-to-vulkan"
+audio = "pipewire"
+reject_fairplay_drm = true
+reject_undocumented_metal3_gracefully = true
+
+[profiles.safe_run_microvm]
+description = "Disposable KVM/Firecracker micro-VM for unknown/unsigned binaries"
+network = "none"
+lan_access = false
+host_filesystem_mount = "none"
+destroy_on_window_close = true
+vcpu_count = 2
+mem_size_mib = 1024

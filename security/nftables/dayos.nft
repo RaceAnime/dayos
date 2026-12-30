@@ -1,0 +1,59 @@
+#!/usr/sbin/nft -f
+# DayOS Zero-Trust Default-Deny Incoming Firewall + Per-App Outbound Control
+# Managed dynamically by day-edr and the Glass System Tray Network Shield.
+
+flush ruleset
+
+table inet dayos_firewall {
+    # cgroup v2 IDs populated by day-edr / tray toggle for instant 1-click app blocking
+    set blocked_outbound_cgroups {
+        type cgroupsv2
+        flags dynamic
+    }
+
+    # Suspicious / C2 destinations blocked dynamically by behavioral EDR
+    set blocked_c2_ipv4 {
+        type ipv4_addr
+        flags timeout
+    }
+
+    set blocked_c2_ipv6 {
+        type ipv6_addr
+        flags timeout
+    }
+
+    chain input {
+        type filter hook input priority filter; policy drop;
+
+        iif "lo" accept
+        ct state established,related accept
+        ct state invalid drop
+
+        # Allow ICMPv6 neighbor discovery & essential ping rate-limited
+        ip6 nexthdr icmpv6 limit rate 10/second accept
+        ip protocol icmp icmp type echo-request limit rate 5/second accept
+
+        # Allow mDNS only on trusted local networks if explicitly enabled
+        # udp dport 5353 accept
+
+        counter log prefix "dayos-fw-drop-in: " drop
+    }
+
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+        # Safe Run micro-VMs have zero LAN/forward access by default.
+    }
+
+    chain output {
+        type filter hook output priority filter; policy accept;
+
+        oif "lo" accept
+
+        # Enforce 1-click per-app offline toggle from system tray
+        socket cgroupv2 level 2 @blocked_outbound_cgroups counter log prefix "dayos-app-blocked: " reject with icmpx admin-prohibited
+
+        # Block known/detected C2 endpoints immediately
+        ip daddr @blocked_c2_ipv4 counter drop
+        ip6 daddr @blocked_c2_ipv6 counter drop
+    }
+}
